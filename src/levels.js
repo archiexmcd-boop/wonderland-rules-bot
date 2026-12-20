@@ -91,17 +91,23 @@ async function onMessage(m) {
   try { await grantRewards(m.member, res.after); }
   catch (e) { console.warn(`[levels] reward roles for ${m.author.id}: ${e.message}`); }
 
-  const where = gc?.announce_channel_id;
-  if (where === OFF) return;
-  const channel = where ? await m.guild.channels.fetch(where).catch(() => null) : m.channel;
-  if (!channel?.isTextBased() || !channel.send) return;
+  await announce(m.guild, m.author, res.after, m.channel);
+}
+
+// Level-up message: configured channel, else the fallback channel, or nowhere when set to off.
+async function announce(guild, user, level, fallback) {
+  const where = q.getCfg.get(guild.id)?.announce_channel_id;
+  if (where === OFF) return false;
+  const channel = where ? await guild.channels.fetch(where).catch(() => null) : fallback;
+  if (!channel?.isTextBased() || !channel.send) return false;
   const e = new EmbedBuilder().setColor(config.color)
-    .setAuthor({ name: config.serverName, iconURL: m.guild.iconURL() || undefined })
+    .setAuthor({ name: config.serverName, iconURL: guild.iconURL() || undefined })
     .setTitle('Level up')
-    .setDescription(`${m.author} reached **level ${res.after}**.`)
-    .setThumbnail(m.author.displayAvatarURL());
-  await channel.send({ embeds: [e], allowedMentions: { users: [m.author.id] } })
+    .setDescription(`${user} reached **level ${level}**.`)
+    .setThumbnail(user.displayAvatarURL());
+  await channel.send({ embeds: [e], allowedMentions: { users: [user.id] } })
     .catch((err) => console.warn(`[levels] announce: ${err.message}`));
+  return true;
 }
 
 /* ---------- commands ---------- */
@@ -177,10 +183,13 @@ async function handleCommand(i) {
     const user = i.options.getUser('member'), level = i.options.getInteger('level');
     if (user.bot) return i.reply({ content: 'Bots do not earn XP.', flags: MessageFlags.Ephemeral });
     await i.deferReply({ flags: MessageFlags.Ephemeral });
+    const before = q.get.get(i.guildId, user.id)?.xp || 0;
     q.setXp.run(i.guildId, user.id, xpForLevel(level));
     let note = '';
     const m = await i.guild.members.fetch(user.id).catch(() => null);
     if (m) { try { await grantRewards(m, level); } catch (e) { note = ` Could not give reward roles: ${e.message}`; } }
+    const prev = levelInfo(before).level;
+    if (level > prev) await announce(i.guild, user, level, i.channel);
     return i.editReply({ content: `${user} is now level ${level}.${note}`, allowedMentions: { parse: [] } });
   }
   // level-config (admin; checked in index.js)
