@@ -44,3 +44,7 @@ Members earn 15-25 XP per message (60 second cooldown) and level up on the MEE6 
 ## Info message
 
 `/info channel:#info` (administrators) posts the Wonderland welcome embed in that channel. Running it again in the same channel edits the existing message. The rules channel link comes from `INFO_RULES_CHANNEL_ID`.
+
+## Giveaways
+
+`/giveaway-run type:<discord|steam|roblox> prize:<promo link or key>` (administrators) posts a giveaway with an Enter button in the current channel. It runs for 24 hours (live countdown), then picks a random winner and sends the prize to them by DM. If their DMs are closed, or nobody entered, the prize goes to the host. The prize is never shown in the channel and is wiped from the database when the giveaway ends. After a giveaway ends, the same type is on cooldown for 24 hours. Giveaways survive restarts.
