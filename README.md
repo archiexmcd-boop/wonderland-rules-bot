@@ -37,5 +37,6 @@ Members earn 15-25 XP per message (60 second cooldown) and level up on the MEE6 
 
 - `/rank [member]` and `/leaderboard [page]` are open to everyone.
 - `/level-config` (administrators): `announce` (channel or off), `toggle`, `reward-add level role`, `reward-remove`, `rewards`, `set-xp`, `reset`.
+- `/force-level member level` (administrators) sets a member to an exact level.
 - Role rewards stack. The bot needs Manage Roles and a role above the reward roles.
 - Env: `LEVELING_ENABLED`, `XP_MIN`, `XP_MAX`, `XP_COOLDOWN_SECONDS`.
