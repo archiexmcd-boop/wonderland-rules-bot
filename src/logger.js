@@ -47,14 +47,29 @@ function embed(title, color, guild) {
     .setFooter({ text: `${config.serverName} • Logs`, iconURL: guild?.iconURL() || undefined });
 }
 
+const warned = new Set();
+function once(key, msg) { if (!warned.has(key)) { warned.add(key); console.log(msg); } }
+
+// Returns { ok, reason } so callers (and /log-setup test) can see why nothing was sent.
 async function post(guild, category, e, files) {
   try {
     const id = channelIdFor(guild.id, category);
-    if (!id) return;
-    const ch = await guild.channels.fetch(id).catch(() => null);
-    if (!ch?.isTextBased() || !ch.send) return;
+    if (!id) {
+      once(`none:${category}`, `[logs:${category}] dropped: no channel configured (run /log-setup set) or category is off`);
+      return { ok: false, reason: 'no channel configured for this category' };
+    }
+    const ch = await guild.channels.fetch(id).catch((err) => { console.warn(`[logs:${category}] fetch ${id}: ${err.message}`); return null; });
+    if (!ch?.isTextBased() || !ch.send) {
+      once(`bad:${id}`, `[logs:${category}] dropped: channel ${id} is missing or not a text channel`);
+      return { ok: false, reason: `channel ${id} is missing or not a text channel` };
+    }
     await ch.send({ embeds: [e], files: files || [], allowedMentions: { parse: [] } });
-  } catch (err) { console.warn(`[logs:${category}] ${err.message}`); }
+    if (process.env.LOG_DEBUG === 'true') console.log(`[logs:${category}] sent "${e.data?.title}" to ${id}`);
+    return { ok: true };
+  } catch (err) {
+    console.warn(`[logs:${category}] send failed: ${err.message}`);
+    return { ok: false, reason: err.message };
+  }
 }
 
 // Best effort: who did it, according to the audit log (needs View Audit Log).
@@ -87,6 +102,7 @@ const command = new SlashCommandBuilder().setName('log-setup')
   .addSubcommand((s) => s.setName('reset').setDescription('Remove a category setting so it uses the fallback')
     .addStringOption((o) => o.setName('category').setDescription('Category').setRequired(true)
       .addChoices(...Object.keys(CATEGORIES).map((k) => ({ name: k, value: k })))))
+  .addSubcommand((s) => s.setName('test').setDescription('Send a test message to every log category'))
   .addSubcommand((s) => s.setName('status').setDescription('Show where each category is logged'));
 
 async function handleCommand(i) {
@@ -104,6 +120,14 @@ async function handleCommand(i) {
   }
   if (sub === 'disable') { setRow.run(i.guildId, cat, OFF); return i.editReply(`**${cat}** logging is off.`); }
   if (sub === 'reset') { delRow.run(i.guildId, cat); return i.editReply(`**${cat}** now follows the fallback channel.`); }
+  if (sub === 'test') {
+    const out = [];
+    for (const k of Object.keys(CATEGORIES).filter((x) => x !== 'default')) {
+      const r = await post(i.guild, k, embed('Log test', COLORS.blue, i.guild).setDescription(`Test message for the **${k}** category, sent by ${i.user}.`));
+      out.push(`**${k}**: ${r.ok ? `sent to <#${channelIdFor(i.guildId, k)}>` : `not sent (${r.reason})`}`);
+    }
+    return i.editReply(out.join('\n'));
+  }
   const lines = Object.entries(CATEGORIES).map(([k, d]) => {
     const id = k === 'default' ? (getRow.get(i.guildId, 'default')?.channel_id || ENV_DEFAULT) : channelIdFor(i.guildId, k);
     const own = getRow.get(i.guildId, k)?.channel_id;
@@ -120,6 +144,18 @@ function register(client, inScope) {
     Promise.resolve().then(() => fn(...args)).catch((e) => console.warn(`[logs:${event}]`, e.message));
   });
   const watch = (g) => g && inScope(g.id);
+  if (process.env.LOG_DEBUG === 'true') {
+    for (const ev of [Events.MessageDelete, Events.MessageUpdate, Events.GuildMemberAdd, Events.GuildMemberRemove]) {
+      client.on(ev, () => console.log(`[logs:debug] received ${ev}`));
+    }
+  }
+  client.once(Events.ClientReady, () => {
+    for (const g of client.guilds.cache.values()) {
+      if (!inScope(g.id)) continue;
+      const cfg = Object.keys(CATEGORIES).map((k) => `${k}=${getRow.get(g.id, k)?.channel_id || '-'}`).join(' ');
+      console.log(`[logs] ${g.name}: ${cfg} fallback=${ENV_DEFAULT || '-'}`);
+    }
+  });
 
   on(Events.MessageDelete, async (m) => {
     if (!watch(m.guild) || m.author?.bot || isLogChannel(m.guild.id, m.channelId) || isTicket(m.channel)) return; // ticket chats stay private to the ticket
