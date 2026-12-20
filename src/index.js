@@ -6,8 +6,9 @@ const verification = require('./commands');
 const tickets = require('./tickets');
 const fun = require('./fun');
 const logger = require('./logger');
+const info = require('./info');
 const levels = require('./levels');
-const commands = [...verification.commands, ...tickets.commands, ...fun.commands, ...logger.commands, ...levels.commands];
+const commands = [...verification.commands, ...tickets.commands, ...fun.commands, ...logger.commands, ...info.commands, ...levels.commands];
 const verificationNames = new Set(verification.commands.map((c) => c.name));
 
 if (!config.token) { console.error('DISCORD_TOKEN is not set.'); process.exit(1); }
@@ -133,6 +134,12 @@ client.on(Events.InteractionCreate, async (i) => {
           return await i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
         }
         return await levels.handleCommand(i);
+      }
+      if (i.commandName === 'info') {
+        if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
+          return await i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
+        }
+        return await info.handleCommand(i);
       }
       if (i.commandName === 'log-setup') {
         if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {

@@ -40,3 +40,7 @@ Members earn 15-25 XP per message (60 second cooldown) and level up on the MEE6 
 - `/force-level member level` (administrators) sets a member to an exact level.
 - Role rewards stack. The bot needs Manage Roles and a role above the reward roles.
 - Env: `LEVELING_ENABLED`, `XP_MIN`, `XP_MAX`, `XP_COOLDOWN_SECONDS`.
+
+## Info message
+
+`/info channel:#info` (administrators) posts the Wonderland welcome embed in that channel. Running it again in the same channel edits the existing message. The rules channel link comes from `INFO_RULES_CHANNEL_ID`.
