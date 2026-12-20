@@ -1,18 +1,25 @@
-const { Client, GatewayIntentBits, Events, MessageFlags, PermissionFlagsBits } = require('discord.js');
+const { Client, GatewayIntentBits, Partials, Events, MessageFlags, PermissionFlagsBits } = require('discord.js');
 const config = require('./config');
 const db = require('./db');
 const restrict = require('./restrict');
 const verification = require('./commands');
 const tickets = require('./tickets');
 const fun = require('./fun');
-const commands = [...verification.commands, ...tickets.commands, ...fun.commands];
+const logger = require('./logger');
+const commands = [...verification.commands, ...tickets.commands, ...fun.commands, ...logger.commands];
 const verificationNames = new Set(verification.commands.map((c) => c.name));
 
 if (!config.token) { console.error('DISCORD_TOKEN is not set.'); process.exit(1); }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers,
-  // needed so ticket transcripts contain message text; disable with TICKET_TRANSCRIPT_CONTENT=false
-  ...(process.env.TICKET_TRANSCRIPT_CONTENT === 'false' ? [] : [GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent])]  });
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildModeration, GatewayIntentBits.GuildVoiceStates,
+    // message text for transcripts and edit/delete logs; disable with TICKET_TRANSCRIPT_CONTENT=false
+    ...(process.env.TICKET_TRANSCRIPT_CONTENT === 'false' ? [] : [GatewayIntentBits.MessageContent]),
+  ],
+  partials: [Partials.Message, Partials.Channel], // so deletes and edits of older messages still reach the logs
+});
 const inScope = (id) => !config.guildId || config.guildId === id;
 const locks = new Map(); // per-user serialization
 function serial(key, fn) {
@@ -61,6 +68,7 @@ client.on(Events.GuildMemberAdd, (m) => {
 });
 
 require('./welcome').register(client, inScope);
+logger.register(client, inScope);
 
 client.on(Events.GuildMemberRemove, (m) => {
   if (!inScope(m.guild.id)) return;
@@ -93,6 +101,7 @@ async function handleButton(i) {
   }
   await serial(i.user.id, async () => {
     db.setVerified(i.guildId, i.user.id); // persist first, so a crash mid-unlock never loses it
+    logger.logVerification(i.guild, i.user, 'verified');
     const failed = await restrict.unlock(i.guild, i.user.id);
     await i.editReply(failed
       ? 'You are verified, but some channels could not be updated. Please contact a staff member if you cannot chat.'
@@ -116,6 +125,12 @@ client.on(Events.InteractionCreate, async (i) => {
         return await verification.handleCommand(i);
       }
       if (i.commandName === 'pp') return await fun.handleCommand(i);
+      if (i.commandName === 'log-setup') {
+        if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
+          return i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
+        }
+        return await logger.handleCommand(i);
+      }
       // ticket-setup is admin-only via Discord permissions and re-checked here; /ticket checks staff itself
       if (i.commandName === 'ticket-setup' && !i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
         return i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
