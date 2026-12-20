@@ -9,6 +9,7 @@ function targetChannels(guild) {
   const me = guild.members.me;
   return guild.channels.cache.filter((c) =>
     c.permissionOverwrites && !c.isThread() &&
+    !(typeof c.topic === 'string' && c.topic.startsWith('wonderland-ticket:')) && // ticket channels manage their own access
     c.permissionsFor(me)?.has(PermissionsBitField.Flags.ManageRoles) &&
     c.permissionsFor(me)?.has(PermissionsBitField.Flags.ViewChannel));
 }

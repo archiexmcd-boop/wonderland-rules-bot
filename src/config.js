@@ -30,7 +30,21 @@ for (const p of restricted) {
   if (!(p in PermissionsBitField.Flags)) throw new Error(`Unknown permission in RESTRICTED_PERMISSIONS: ${p}`);
 }
 
+const csv = (v, d) => (v ? v.split(',').map((x) => x.trim()).filter(Boolean) : d);
+
+const tickets = {
+  // Defaults; /ticket-setup stores per-server values in the database, which take priority.
+  categoryId: process.env.TICKET_CATEGORY_ID || null,
+  logChannelId: process.env.TICKET_LOG_CHANNEL_ID || null,
+  staffRoleIds: csv(process.env.TICKET_STAFF_ROLE_IDS, []),
+  maxOpenPerUser: Math.max(1, parseInt(process.env.MAX_OPEN_TICKETS || '1', 10) || 1),
+  categories: csv(process.env.TICKET_CATEGORIES, ['General Support', 'Report a Member', 'Appeal', 'Other']).slice(0, 5),
+  closeDelaySeconds: 5,
+  transcriptLimit: 5000,
+};
+
 module.exports = {
+  tickets,
   token: process.env.DISCORD_TOKEN,
   guildId: process.env.GUILD_ID || null,
   rulesChannelId: process.env.RULES_CHANNEL_ID || null,

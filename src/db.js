@@ -13,6 +13,30 @@ CREATE TABLE IF NOT EXISTS guilds (
   rules_channel_id TEXT,
   rules_message_id TEXT
 );
+CREATE TABLE IF NOT EXISTS ticket_config (
+  guild_id TEXT PRIMARY KEY,
+  category_id TEXT,
+  log_channel_id TEXT,
+  staff_role_ids TEXT NOT NULL DEFAULT '',
+  panel_channel_id TEXT,
+  panel_message_id TEXT
+);
+CREATE TABLE IF NOT EXISTS tickets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  channel_id TEXT,
+  user_id TEXT NOT NULL,
+  category TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+  claimed_by TEXT,
+  created_at INTEGER NOT NULL,
+  closed_at INTEGER,
+  closed_by TEXT,
+  close_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tickets_channel ON tickets(channel_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(guild_id, user_id, status);
 CREATE TABLE IF NOT EXISTS members (
   guild_id TEXT NOT NULL,
   user_id TEXT NOT NULL,
@@ -36,6 +60,7 @@ const q = {
 };
 
 module.exports = {
+  raw: db,
   ensureGuild: (id) => { q.insGuild.run(id, Date.now()); return q.getGuild.get(id); },
   getGuild: (id) => q.getGuild.get(id),
   setRules: (g, c, m) => q.setRules.run(c, m, g),

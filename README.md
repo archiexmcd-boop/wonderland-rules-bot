@@ -11,3 +11,12 @@ Chat verification without roles. New members get per-member channel overwrites d
 **Railway:** add a volume mounted at `/data` and set `DB_PATH=/data/wonderland.db`, otherwise verification data is lost on redeploy.
 
 First boot records the install time; members who joined earlier are never restricted.
+
+## Tickets
+
+1. In the Developer Portal enable the **Message Content Intent** as well (needed for transcripts), and give the bot **Manage Channels**.
+2. Run `/ticket-setup staff-role:@Staff category:#Tickets log-channel:#ticket-logs` in the channel where the panel should go. Re-running it edits the existing panel instead of posting a duplicate.
+3. Members click a category button, fill in a subject and details, and get a private channel visible to them and the staff roles. Unverified members can open tickets too (useful for appeals).
+4. In a ticket: **Claim** and **Close** buttons, or `/ticket claim`, `/ticket close [reason]`, `/ticket add @user`, `/ticket remove @user`. Closing posts a text transcript to the log channel, DMs it to the opener, then deletes the channel.
+
+Ticket state lives in the same SQLite database, so open tickets survive restarts. Set `TICKET_TRANSCRIPT_CONTENT=false` to skip the Message Content intent.

@@ -2,11 +2,16 @@ const { Client, GatewayIntentBits, Events, MessageFlags, PermissionFlagsBits } =
 const config = require('./config');
 const db = require('./db');
 const restrict = require('./restrict');
-const { commands, handleCommand } = require('./commands');
+const verification = require('./commands');
+const tickets = require('./tickets');
+const commands = [...verification.commands, ...tickets.commands];
+const verificationNames = new Set(verification.commands.map((c) => c.name));
 
 if (!config.token) { console.error('DISCORD_TOKEN is not set.'); process.exit(1); }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers,
+  // needed so ticket transcripts contain message text; disable with TICKET_TRANSCRIPT_CONTENT=false
+  ...(process.env.TICKET_TRANSCRIPT_CONTENT === 'false' ? [] : [GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent])]  });
 const inScope = (id) => !config.guildId || config.guildId === id;
 const locks = new Map(); // per-user serialization
 function serial(key, fn) {
@@ -35,7 +40,10 @@ client.once(Events.ClientReady, async (c) => {
     const guilds = [...c.guilds.cache.values()].filter((g) => inScope(g.id));
     const body = commands.map((x) => x.toJSON());
     for (const g of guilds) { await g.commands.set(body); }
-    for (const g of guilds) await reconcile(g).catch((e) => console.error('[reconcile]', e));
+    for (const g of guilds) {
+      await reconcile(g).catch((e) => console.error('[reconcile]', e));
+      await tickets.reconcile(g).catch((e) => console.error('[tickets:reconcile]', e));
+    }
   } catch (e) { console.error('[startup]', e); }
 });
 
@@ -58,8 +66,10 @@ client.on(Events.GuildMemberRemove, (m) => {
   }
 });
 
+client.on(Events.ChannelDelete, (ch) => { try { tickets.onChannelDelete(ch); } catch (e) { console.error(e); } });
+
 client.on(Events.ChannelCreate, (ch) => {
-  if (!ch.guild || !inScope(ch.guild.id) || !ch.permissionOverwrites) return;
+  if (!ch.guild || !inScope(ch.guild.id) || !ch.permissionOverwrites || tickets.isTicketChannel(ch)) return;
   (async () => {
     for (const id of db.pendingIds(ch.guild.id)) {
       if (!ch.guild.members.cache.has(id)) continue;
@@ -89,11 +99,23 @@ async function handleButton(i) {
 client.on(Events.InteractionCreate, async (i) => {
   try {
     if (i.isButton() && i.customId === config.buttonId) return await handleButton(i);
+    if ((i.isButton() || i.isModalSubmit()) && i.customId.startsWith('ticket:')) {
+      if (!i.inGuild() || !inScope(i.guildId)) return;
+      return await tickets.handleComponent(i);
+    }
     if (i.isChatInputCommand()) {
-      if (!i.inGuild() || !i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
+      if (!i.inGuild() || !inScope(i.guildId)) return;
+      if (verificationNames.has(i.commandName)) {
+        if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
+          return i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
+        }
+        return await verification.handleCommand(i);
+      }
+      // ticket-setup is admin-only via Discord permissions and re-checked here; /ticket checks staff itself
+      if (i.commandName === 'ticket-setup' && !i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
         return i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
       }
-      return await handleCommand(i);
+      return await tickets.handleCommand(i);
     }
   } catch (e) {
     console.error('[interaction]', e);
