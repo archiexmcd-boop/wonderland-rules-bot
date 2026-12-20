@@ -32,6 +32,7 @@ const q = {
   latest: db.prepare('SELECT * FROM giveaways WHERE guild_id = ? AND type = ? ORDER BY ends_at DESC LIMIT 1'),
   active: db.prepare("SELECT * FROM giveaways WHERE status = 'active'"),
   finish: db.prepare("UPDATE giveaways SET status = 'ended', winner_id = ?, prize = NULL, ends_at = MIN(ends_at, ?) WHERE id = ?"),
+  clearCooldown: db.prepare("UPDATE giveaways SET ends_at = ends_at - ? WHERE guild_id = ? AND status = 'ended' AND ends_at + ? > ? AND (? IS NULL OR type = ?)"),
   activeOf: db.prepare("SELECT * FROM giveaways WHERE guild_id = ? AND status = 'active' ORDER BY ends_at"),
   drop: db.prepare('DELETE FROM giveaways WHERE id = ?'),
   enter: db.prepare('INSERT OR IGNORE INTO giveaway_entries (giveaway_id,user_id) VALUES (?,?)'),
@@ -48,6 +49,10 @@ const commands = [
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false)
     .addUserOption((o) => o.setName('member').setDescription('Who wins').setRequired(true))
     .addStringOption((o) => o.setName('type').setDescription('Which giveaway (needed if more than one is running)')
+      .addChoices(...Object.entries(TYPES).map(([value, t]) => ({ name: t.label, value })))),
+  new SlashCommandBuilder().setName('giveaway-reset-cooldown').setDescription('Clear the giveaway cooldown so you can run another now')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false)
+    .addStringOption((o) => o.setName('type').setDescription('Only this type (default: all)')
       .addChoices(...Object.entries(TYPES).map(([value, t]) => ({ name: t.label, value })))),
 ];
 
@@ -183,6 +188,15 @@ async function handleForceWin(i) {
   return i.editReply({ content: `Ended the ${TYPES[g.type].label} giveaway and made ${user} the winner. The real prize was sent to them by DM (or to you if their DMs are closed).`, allowedMentions: { parse: [] } });
 }
 
+async function handleResetCooldown(i) {
+  const type = i.options.getString('type');
+  const n = q.clearCooldown.run(COOLDOWN_MS, i.guildId, COOLDOWN_MS, Date.now(), type, type).changes;
+  return i.reply({
+    content: n ? `Cooldown cleared${type ? ` for ${TYPES[type].label}` : ''}. You can run a giveaway now.` : 'Nothing was on cooldown.',
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
 async function handleComponent(i) {
   const id = Number(i.customId.slice(PREFIX.length));
   const g = q.get.get(id);
@@ -206,4 +220,4 @@ function register(client, inScope) {
   });
 }
 
-module.exports = { commands, handleCommand, handleForceWin, handleComponent, isGiveawayButton, register, finish, TYPES };
+module.exports = { commands, handleCommand, handleResetCooldown, handleForceWin, handleComponent, isGiveawayButton, register, finish, TYPES };
