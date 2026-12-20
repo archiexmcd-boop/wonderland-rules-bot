@@ -31,7 +31,8 @@ const q = {
   get: db.prepare('SELECT * FROM giveaways WHERE id = ?'),
   latest: db.prepare('SELECT * FROM giveaways WHERE guild_id = ? AND type = ? ORDER BY ends_at DESC LIMIT 1'),
   active: db.prepare("SELECT * FROM giveaways WHERE status = 'active'"),
-  finish: db.prepare("UPDATE giveaways SET status = 'ended', winner_id = ?, prize = NULL WHERE id = ?"),
+  finish: db.prepare("UPDATE giveaways SET status = 'ended', winner_id = ?, prize = NULL, ends_at = MIN(ends_at, ?) WHERE id = ?"),
+  activeOf: db.prepare("SELECT * FROM giveaways WHERE guild_id = ? AND status = 'active' ORDER BY ends_at"),
   drop: db.prepare('DELETE FROM giveaways WHERE id = ?'),
   enter: db.prepare('INSERT OR IGNORE INTO giveaway_entries (giveaway_id,user_id) VALUES (?,?)'),
   entries: db.prepare('SELECT user_id FROM giveaway_entries WHERE giveaway_id = ?'),
@@ -43,6 +44,11 @@ const commands = [
     .addStringOption((o) => o.setName('type').setDescription('What you are giving away').setRequired(true)
       .addChoices(...Object.entries(TYPES).map(([value, t]) => ({ name: t.label, value }))))
     .addStringOption((o) => o.setName('prize').setDescription('Promo link (Discord) or key (Steam, Roblox)').setRequired(true).setMaxLength(500)),
+  new SlashCommandBuilder().setName('force-win').setDescription('Test: end a running giveaway now and make a member the winner')
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false)
+    .addUserOption((o) => o.setName('member').setDescription('Who wins').setRequired(true))
+    .addStringOption((o) => o.setName('type').setDescription('Which giveaway (needed if more than one is running)')
+      .addChoices(...Object.entries(TYPES).map(([value, t]) => ({ name: t.label, value })))),
 ];
 
 const ts = (ms) => Math.floor(ms / 1000);
@@ -84,7 +90,7 @@ async function dm(user, content) {
   try { await user.send({ content }); return true; } catch { return false; }
 }
 
-async function finish(client, id) {
+async function finish(client, id, forcedWinnerId = null) {
   timers.delete(id);
   const g = q.get.get(id);
   if (!g || g.status !== 'active') return;
@@ -92,14 +98,14 @@ async function finish(client, id) {
   const guild = client.guilds.cache.get(g.guild_id);
   // Only count entrants still in the server and not still unverified.
   const eligible = [];
-  for (const uid of ids) {
+  for (const uid of forcedWinnerId ? [] : ids) {
     if (getMember(g.guild_id, uid)?.status === 'pending') continue;
     if (guild && !(await guild.members.fetch(uid).catch(() => null))) continue;
     eligible.push(uid);
   }
-  const winnerId = eligible.length ? eligible[Math.floor(Math.random() * eligible.length)] : null;
+  const winnerId = forcedWinnerId || (eligible.length ? eligible[Math.floor(Math.random() * eligible.length)] : null);
   const prize = g.prize;
-  q.finish.run(winnerId, id); // the prize is wiped from the database as soon as the giveaway ends
+  q.finish.run(winnerId, Date.now(), id); // the prize is wiped from the database as soon as the giveaway ends
 
   const host = await client.users.fetch(g.host_id).catch(() => null);
   const t = TYPES[g.type];
@@ -164,6 +170,19 @@ async function handleCommand(i) {
   return i.editReply(`${TYPES[type].label} giveaway started. It ends <t:${ts(endsAt)}:R>, and the winner gets the prize by DM. Make sure you can receive DMs from this server in case the winner has theirs closed.`);
 }
 
+async function handleForceWin(i) {
+  await i.deferReply({ flags: MessageFlags.Ephemeral });
+  const user = i.options.getUser('member'), type = i.options.getString('type');
+  if (user.bot) return i.editReply('A bot cannot win.');
+  const running = q.activeOf.all(i.guildId).filter((g) => !type || g.type === type);
+  if (!running.length) return i.editReply(type ? `No ${TYPES[type].label} giveaway is running.` : 'No giveaway is running.');
+  if (running.length > 1) return i.editReply(`More than one giveaway is running (${running.map((g) => TYPES[g.type].label).join(', ')}). Pick a type.`);
+  const g = running[0];
+  clearTimeout(timers.get(g.id));
+  await finish(i.client, g.id, user.id);
+  return i.editReply({ content: `Ended the ${TYPES[g.type].label} giveaway and made ${user} the winner. The real prize was sent to them by DM (or to you if their DMs are closed).`, allowedMentions: { parse: [] } });
+}
+
 async function handleComponent(i) {
   const id = Number(i.customId.slice(PREFIX.length));
   const g = q.get.get(id);
@@ -187,4 +206,4 @@ function register(client, inScope) {
   });
 }
 
-module.exports = { commands, handleCommand, handleComponent, isGiveawayButton, register, finish, TYPES };
+module.exports = { commands, handleCommand, handleForceWin, handleComponent, isGiveawayButton, register, finish, TYPES };
