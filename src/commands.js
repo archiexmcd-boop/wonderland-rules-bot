@@ -69,6 +69,7 @@ async function handleCommand(i) {
       const m = await i.guild.members.fetch(u.id).catch(() => null);
       if (!m) return i.editReply('That user is not in this server.');
       db.setPending(i.guildId, u.id);
+      require('./logger').logVerification(i.guild, u, 'reset', i.user);
       const failed = await restrict.lock(i.guild, u.id);
       return i.editReply({
         content: `${u}'s verification was reset. They must accept the rules again to chat.` +

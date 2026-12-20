@@ -24,3 +24,9 @@ Ticket state lives in the same SQLite database, so open tickets survive restarts
 ## Welcome and boost messages
 
 New members and server boosts get an embed in `WELCOME_CHANNEL_ID` (default `1583864620978937861`; boosts can use `BOOST_CHANNEL_ID`). Text is customizable through `WELCOME_MESSAGE`, `BOOST_MESSAGE` and the title variables; see `.env.example`. Set `WELCOME_ENABLED=false` to turn it off. Turn off Discord's own system messages and other greeter bots (Carl-bot) to avoid duplicates.
+
+## Logging
+
+Run `/log-setup set category:default channel:#logs` to send every log to one channel, or set `messages`, `members`, `moderation`, `server` and `voice` to separate channels. `/log-setup disable`, `reset` and `status` manage them.
+
+Logged: deleted, edited and purged messages (purges include a text file), joins (with account age and a new-account warning), leaves and kicks, nickname and role changes, timeouts, bans and unbans, channel and role create, delete and permission changes, voice joins, leaves and moves, and verification events. Ticket channels are never logged here, and neither are the log channels themselves. Give the bot **View Audit Log** so entries show who did it. Message text needs the Message Content intent, and the bot can only show the text of messages it saw since it last started.
