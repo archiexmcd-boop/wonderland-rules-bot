@@ -97,17 +97,21 @@ async function onMessage(m) {
 // Level-up message: configured channel, else the fallback channel, or nowhere when set to off.
 async function announce(guild, user, level, fallback) {
   const where = q.getCfg.get(guild.id)?.announce_channel_id;
-  if (where === OFF) return false;
+  if (where === OFF) return { ok: false, reason: 'level-up messages are off (/level-config announce)' };
   const channel = where ? await guild.channels.fetch(where).catch(() => null) : fallback;
-  if (!channel?.isTextBased() || !channel.send) return false;
+  if (!channel?.isTextBased() || !channel.send) return { ok: false, reason: `the level-up channel ${where ? `<#${where}>` : ''} is missing or not a text channel` };
   const e = new EmbedBuilder().setColor(config.color)
     .setAuthor({ name: config.serverName, iconURL: guild.iconURL() || undefined })
     .setTitle('Level up')
     .setDescription(`${user} reached **level ${level}**.`)
     .setThumbnail(user.displayAvatarURL());
-  await channel.send({ embeds: [e], allowedMentions: { users: [user.id] } })
-    .catch((err) => console.warn(`[levels] announce: ${err.message}`));
-  return true;
+  try {
+    await channel.send({ embeds: [e], allowedMentions: { users: [user.id] } });
+    return { ok: true, channel };
+  } catch (err) {
+    console.warn(`[levels] announce: ${err.message}`);
+    return { ok: false, reason: `I could not post in ${channel} (${err.message})` };
+  }
 }
 
 /* ---------- commands ---------- */
@@ -189,7 +193,10 @@ async function handleCommand(i) {
     const m = await i.guild.members.fetch(user.id).catch(() => null);
     if (m) { try { await grantRewards(m, level); } catch (e) { note = ` Could not give reward roles: ${e.message}`; } }
     const prev = levelInfo(before).level;
-    if (level > prev) await announce(i.guild, user, level, i.channel);
+    if (level > prev) {
+      const r = await announce(i.guild, user, level, i.channel);
+      note += r.ok ? ` Announced in ${r.channel}.` : ` Not announced: ${r.reason}.`;
+    } else note += ` Not announced: ${user} was already level ${prev} or higher.`;
     return i.editReply({ content: `${user} is now level ${level}.${note}`, allowedMentions: { parse: [] } });
   }
   // level-config (admin; checked in index.js)
