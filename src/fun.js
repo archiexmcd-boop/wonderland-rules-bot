@@ -29,7 +29,6 @@ function buildEmbed(invoker, target, n) {
   const e = new EmbedBuilder().setColor(config.color)
     .setTitle(`${config.serverName}: PP Measurement`)
     .setDescription(`${invoker}: ${target} dih is **${n} inch${n === 1 ? '' : 'es'}**`)
-    .addFields({ name: 'Result', value: `\`8${'='.repeat(n)}D\`` })
     .setFooter({ text: `${config.serverName} • Measured for ${target.username ?? 'member'}` });
   const t = tier(n);
   if (t) e.addFields({ name: 'Rarity', value: t, inline: true });
@@ -40,9 +39,8 @@ async function handleCommand(i, rand = Math.random) {
   const target = i.options.getUser('username');
   const n = roll(rand);
   return i.reply({
-    content: `${target}`, // the embed itself cannot ping, so ping the measured user here
     embeds: [buildEmbed(i.user, target, n)],
-    allowedMentions: { users: [target.id] },
+    allowedMentions: { parse: [] }, // the embed shows the mention without notifying anyone
   });
 }
 
