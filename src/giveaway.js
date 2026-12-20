@@ -87,7 +87,8 @@ function schedule(client, id) {
 }
 
 async function dm(user, content) {
-  try { await user.send({ content }); return true; } catch { return false; }
+  try { await user.send({ content }); return { ok: true }; }
+  catch (e) { console.warn(`[giveaway] DM to ${user.id} failed: ${e.message}`); return { ok: false, error: e.message }; }
 }
 
 async function finish(client, id, forcedWinnerId = null) {
@@ -109,19 +110,21 @@ async function finish(client, id, forcedWinnerId = null) {
 
   const host = await client.users.fetch(g.host_id).catch(() => null);
   const t = TYPES[g.type];
-  let delivered = false;
+  let delivered = false, winnerErr = null, hostOk = null;
   if (winnerId) {
     const winner = await client.users.fetch(winnerId).catch(() => null);
-    delivered = winner ? await dm(winner, `You won the ${t.label} giveaway in ${config.serverName}.\n\n${t.field}: ${prize}`) : false;
+    const r = winner ? await dm(winner, `You won the ${t.label} giveaway in ${config.serverName}.\n\n${t.field}: ${prize}`) : { ok: false, error: 'user not found' };
+    delivered = r.ok; winnerErr = r.error;
   }
   if (host && (!winnerId || !delivered)) {
-    await dm(host, winnerId
+    hostOk = (await dm(host, winnerId
       ? `The ${t.label} giveaway winner <@${winnerId}> has DMs closed, so I could not send the prize. Send it to them yourself.\n\n${t.field}: ${prize}`
-      : `Nobody entered your ${t.label} giveaway. Here is the prize back.\n\n${t.field}: ${prize}`);
+      : `Nobody entered your ${t.label} giveaway. Here is the prize back.\n\n${t.field}: ${prize}`)).ok;
   }
+  const result = { winnerId, delivered, winnerErr, hostOk, prize: delivered || hostOk ? null : prize };
 
   const channel = await client.channels.fetch(g.channel_id).catch(() => null);
-  if (!channel?.isTextBased()) return;
+  if (!channel?.isTextBased()) return result;
   if (g.message_id) {
     const msg = await channel.messages.fetch(g.message_id).catch(() => null);
     await msg?.edit({ embeds: [endedEmbed(g, winnerId, ids.length)], components: [enterButton(id, true)] }).catch(() => {});
@@ -133,6 +136,7 @@ async function finish(client, id, forcedWinnerId = null) {
     allowedMentions: winnerId ? { users: [winnerId] } : { parse: [] },
     reply: g.message_id ? { messageReference: g.message_id, failIfNotExists: false } : undefined,
   }).catch((e) => console.warn(`[giveaway] announce: ${e.message}`));
+  return result;
 }
 
 async function handleCommand(i) {
@@ -179,8 +183,11 @@ async function handleForceWin(i) {
   if (running.length > 1) return i.editReply(`More than one giveaway is running (${running.map((g) => TYPES[g.type].label).join(', ')}). Pick a type.`);
   const g = running[0];
   clearTimeout(timers.get(g.id));
-  await finish(i.client, g.id, user.id);
-  return i.editReply({ content: `Ended the ${TYPES[g.type].label} giveaway and made ${user} the winner. The real prize was sent to them by DM (or to you if their DMs are closed).`, allowedMentions: { parse: [] } });
+  const r = await finish(i.client, g.id, user.id);
+  const dmNote = !r ? 'Could not finish the giveaway.'
+    : r.delivered ? `The prize was sent to ${user} by DM.`
+    : `I could not DM ${user} (${r.winnerErr}). ${r.hostOk ? 'I sent the prize to you by DM instead.' : `I could not DM you either, so here it is (only you can see this): ${TYPES[g.type].field}: ${r.prize}.`} Fix: Discord Settings > Privacy & Safety > turn on "Direct Messages" from server members, or open a DM with the bot first.`;
+  return i.editReply({ content: `Ended the ${TYPES[g.type].label} giveaway and made ${user} the winner. ${dmNote}`, allowedMentions: { parse: [] } });
 }
 
 async function handleComponent(i) {
