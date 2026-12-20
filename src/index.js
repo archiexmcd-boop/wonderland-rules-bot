@@ -4,7 +4,8 @@ const db = require('./db');
 const restrict = require('./restrict');
 const verification = require('./commands');
 const tickets = require('./tickets');
-const commands = [...verification.commands, ...tickets.commands];
+const fun = require('./fun');
+const commands = [...verification.commands, ...tickets.commands, ...fun.commands];
 const verificationNames = new Set(verification.commands.map((c) => c.name));
 
 if (!config.token) { console.error('DISCORD_TOKEN is not set.'); process.exit(1); }
@@ -113,6 +114,7 @@ client.on(Events.InteractionCreate, async (i) => {
         }
         return await verification.handleCommand(i);
       }
+      if (i.commandName === 'pp') return await fun.handleCommand(i);
       // ticket-setup is admin-only via Discord permissions and re-checked here; /ticket checks staff itself
       if (i.commandName === 'ticket-setup' && !i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
         return i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
