@@ -30,3 +30,12 @@ New members and server boosts get an embed in `WELCOME_CHANNEL_ID` (default `158
 Run `/log-setup set category:default channel:#logs` to send every log to one channel, or set `messages`, `members`, `moderation`, `server` and `voice` to separate channels. `/log-setup disable`, `reset` and `status` manage them.
 
 Logged: deleted, edited and purged messages (purges include a text file), joins (with account age and a new-account warning), leaves and kicks, nickname and role changes, timeouts, bans and unbans, channel and role create, delete and permission changes, voice joins, leaves and moves, and verification events. Ticket channels are never logged here, and neither are the log channels themselves. Give the bot **View Audit Log** so entries show who did it. Message text needs the Message Content intent, and the bot can only show the text of messages it saw since it last started.
+
+## Leveling
+
+Members earn 15-25 XP per message (60 second cooldown) and level up on the MEE6 curve. Bots, ticket channels and unverified members earn nothing.
+
+- `/rank [member]` and `/leaderboard [page]` are open to everyone.
+- `/level-config` (administrators): `announce` (channel or off), `toggle`, `reward-add level role`, `reward-remove`, `rewards`, `set-xp`, `reset`.
+- Role rewards stack. The bot needs Manage Roles and a role above the reward roles.
+- Env: `LEVELING_ENABLED`, `XP_MIN`, `XP_MAX`, `XP_COOLDOWN_SECONDS`.

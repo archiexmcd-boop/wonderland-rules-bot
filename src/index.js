@@ -6,7 +6,8 @@ const verification = require('./commands');
 const tickets = require('./tickets');
 const fun = require('./fun');
 const logger = require('./logger');
-const commands = [...verification.commands, ...tickets.commands, ...fun.commands, ...logger.commands];
+const levels = require('./levels');
+const commands = [...verification.commands, ...tickets.commands, ...fun.commands, ...logger.commands, ...levels.commands];
 const verificationNames = new Set(verification.commands.map((c) => c.name));
 
 if (!config.token) { console.error('DISCORD_TOKEN is not set.'); process.exit(1); }
@@ -69,6 +70,7 @@ client.on(Events.GuildMemberAdd, (m) => {
 
 require('./welcome').register(client, inScope);
 logger.register(client, inScope);
+levels.register(client, inScope);
 
 client.on(Events.GuildMemberRemove, (m) => {
   if (!inScope(m.guild.id)) return;
@@ -125,6 +127,13 @@ client.on(Events.InteractionCreate, async (i) => {
         return await verification.handleCommand(i);
       }
       if (i.commandName === 'pp') return await fun.handleCommand(i);
+      if (i.commandName === 'rank' || i.commandName === 'leaderboard') return await levels.handleCommand(i);
+      if (i.commandName === 'level-config') {
+        if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
+          return await i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
+        }
+        return await levels.handleCommand(i);
+      }
       if (i.commandName === 'log-setup') {
         if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
           return i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
