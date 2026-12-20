@@ -29,6 +29,7 @@ function levelInfo(xp) {
   while (rest >= xpToNext(level)) { rest -= xpToNext(level); level++; }
   return { level, into: rest, needed: xpToNext(level) };
 }
+const xpForLevel = (L) => { let t = 0; for (let n = 0; n < L; n++) t += xpToNext(n); return t; }; // total xp to reach level L
 const bar = (frac, len = 12) => { const f = Math.round(Math.max(0, Math.min(1, frac)) * len); return '█'.repeat(f) + '░'.repeat(len - f); };
 
 /* ---------- storage ---------- */
@@ -112,6 +113,10 @@ const commands = [
   new SlashCommandBuilder().setName('leaderboard').setDescription('Show the top members by XP')
     .setDMPermission(false)
     .addIntegerOption((o) => o.setName('page').setDescription('Page number').setMinValue(1)),
+  new SlashCommandBuilder().setName('force-level').setDescription("Set a member's level")
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false)
+    .addUserOption((o) => o.setName('member').setDescription('Member').setRequired(true))
+    .addIntegerOption((o) => o.setName('level').setDescription('Level to set').setRequired(true).setMinValue(0).setMaxValue(500)),
   new SlashCommandBuilder().setName('level-config').setDescription('Configure leveling')
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator).setDMPermission(false)
     .addSubcommand((s) => s.setName('announce').setDescription('Where level-up messages go')
@@ -168,6 +173,16 @@ async function handleCommand(i) {
       .setDescription(text).setFooter({ text: `Page ${page} of ${pages} • ${total} ranked members` });
     return i.reply({ embeds: [e], allowedMentions: { parse: [] } });
   }
+  if (name === 'force-level') {
+    const user = i.options.getUser('member'), level = i.options.getInteger('level');
+    if (user.bot) return i.reply({ content: 'Bots do not earn XP.', flags: MessageFlags.Ephemeral });
+    await i.deferReply({ flags: MessageFlags.Ephemeral });
+    q.setXp.run(i.guildId, user.id, xpForLevel(level));
+    let note = '';
+    const m = await i.guild.members.fetch(user.id).catch(() => null);
+    if (m) { try { await grantRewards(m, level); } catch (e) { note = ` Could not give reward roles: ${e.message}`; } }
+    return i.editReply({ content: `${user} is now level ${level}.${note}`, allowedMentions: { parse: [] } });
+  }
   // level-config (admin; checked in index.js)
   await i.deferReply({ flags: MessageFlags.Ephemeral });
   const sub = i.options.getSubcommand();
@@ -223,4 +238,4 @@ function register(client, inScope) {
   });
 }
 
-module.exports = { commands, handleCommand, register, levelInfo, xpToNext, award, onMessage, _cfg: cfg };
+module.exports = { commands, handleCommand, register, levelInfo, xpToNext, xpForLevel, award, onMessage, _cfg: cfg };
