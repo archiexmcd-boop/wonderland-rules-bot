@@ -12,7 +12,7 @@ const commands = [
   new SlashCommandBuilder().setName('tts').setDescription('Turn your message into an AI-voiced audio file')
     .setDMPermission(false)
     .addStringOption((o) => o.setName('message').setDescription('What the AI voice should say').setRequired(true).setMaxLength(MAX_CHARS))
-    .addStringOption((o) => o.setName('voice').setDescription('Voice (default Aria)')
+    .addStringOption((o) => o.setName('voice').setDescription('Voice (default Guy)')
       .addChoices(...Object.entries(VOICES).map(([name, value]) => ({ name, value })))),
 ];
 
@@ -31,7 +31,7 @@ async function synthesize(text, voice) {
 async function handleCommand(i) {
   await i.deferReply();
   const text = i.options.getString('message', true);
-  const voice = i.options.getString('voice') || 'en-US-AriaNeural';
+  const voice = i.options.getString('voice') || 'en-US-GuyNeural';
   try {
     const audio = await synthesize(text, voice);
     return i.editReply({ files: [new AttachmentBuilder(audio, { name: 'tts.mp3' })], allowedMentions: { parse: [] } });
