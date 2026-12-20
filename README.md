@@ -20,3 +20,7 @@ First boot records the install time; members who joined earlier are never restri
 4. In a ticket: **Claim** and **Close** buttons, or `/ticket claim`, `/ticket close [reason]`, `/ticket add @user`, `/ticket remove @user`. Closing posts a text transcript to the log channel, DMs it to the opener, then deletes the channel.
 
 Ticket state lives in the same SQLite database, so open tickets survive restarts. Set `TICKET_TRANSCRIPT_CONTENT=false` to skip the Message Content intent.
+
+## Welcome and boost messages
+
+New members and server boosts get an embed in `WELCOME_CHANNEL_ID` (default `1583864620978937861`; boosts can use `BOOST_CHANNEL_ID`). Text is customizable through `WELCOME_MESSAGE`, `BOOST_MESSAGE` and the title variables; see `.env.example`. Set `WELCOME_ENABLED=false` to turn it off. Turn off Discord's own system messages and other greeter bots (Carl-bot) to avoid duplicates.
