@@ -37,6 +37,7 @@ async function reconcile(guild) {
 
 client.once(Events.ClientReady, async (c) => {
   console.log(`Logged in as ${c.user.tag}`);
+  require('./avatar').syncAvatar(c).catch((e) => console.warn('[avatar]', e.message));
   try {
     const guilds = [...c.guilds.cache.values()].filter((g) => inScope(g.id));
     const body = commands.map((x) => x.toJSON());
