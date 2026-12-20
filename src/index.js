@@ -128,7 +128,7 @@ client.on(Events.InteractionCreate, async (i) => {
       }
       if (i.commandName === 'pp') return await fun.handleCommand(i);
       if (i.commandName === 'rank' || i.commandName === 'leaderboard') return await levels.handleCommand(i);
-      if (i.commandName === 'level-config') {
+      if (i.commandName === 'level-config' || i.commandName === 'force-level') {
         if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
           return await i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
         }
