@@ -9,7 +9,8 @@ const logger = require('./logger');
 const giveaway = require('./giveaway');
 const info = require('./info');
 const levels = require('./levels');
-const commands = [...verification.commands, ...tickets.commands, ...fun.commands, ...logger.commands, ...giveaway.commands, ...info.commands, ...levels.commands];
+const tts = require('./tts');
+const commands = [...verification.commands, ...tickets.commands, ...fun.commands, ...logger.commands, ...giveaway.commands, ...info.commands, ...levels.commands, ...tts.commands];
 const verificationNames = new Set(verification.commands.map((c) => c.name));
 
 if (!config.token) { console.error('DISCORD_TOKEN is not set.'); process.exit(1); }
@@ -133,6 +134,7 @@ client.on(Events.InteractionCreate, async (i) => {
         }
         return await verification.handleCommand(i);
       }
+      if (i.commandName === 'tts') return await tts.handleCommand(i);
       if (i.commandName === 'pp') return await fun.handleCommand(i);
       if (i.commandName === 'rank' || i.commandName === 'leaderboard') return await levels.handleCommand(i);
       if (i.commandName === 'level-config' || i.commandName === 'force-level') {
