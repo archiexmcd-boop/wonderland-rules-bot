@@ -58,6 +58,8 @@ client.on(Events.GuildMemberAdd, (m) => {
     .catch((e) => console.error('[join]', e));
 });
 
+require('./welcome').register(client, inScope);
+
 client.on(Events.GuildMemberRemove, (m) => {
   if (!inScope(m.guild.id)) return;
   if (db.getMember(m.guild.id, m.id)?.status === 'pending') {
