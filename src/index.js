@@ -6,9 +6,10 @@ const verification = require('./commands');
 const tickets = require('./tickets');
 const fun = require('./fun');
 const logger = require('./logger');
+const giveaway = require('./giveaway');
 const info = require('./info');
 const levels = require('./levels');
-const commands = [...verification.commands, ...tickets.commands, ...fun.commands, ...logger.commands, ...info.commands, ...levels.commands];
+const commands = [...verification.commands, ...tickets.commands, ...fun.commands, ...logger.commands, ...giveaway.commands, ...info.commands, ...levels.commands];
 const verificationNames = new Set(verification.commands.map((c) => c.name));
 
 if (!config.token) { console.error('DISCORD_TOKEN is not set.'); process.exit(1); }
@@ -72,6 +73,7 @@ client.on(Events.GuildMemberAdd, (m) => {
 require('./welcome').register(client, inScope);
 logger.register(client, inScope);
 levels.register(client, inScope);
+giveaway.register(client, inScope);
 
 client.on(Events.GuildMemberRemove, (m) => {
   if (!inScope(m.guild.id)) return;
@@ -119,6 +121,10 @@ client.on(Events.InteractionCreate, async (i) => {
       if (!i.inGuild() || !inScope(i.guildId)) return;
       return await tickets.handleComponent(i);
     }
+    if (giveaway.isGiveawayButton(i)) {
+      if (!i.inGuild() || !inScope(i.guildId)) return;
+      return await giveaway.handleComponent(i);
+    }
     if (i.isChatInputCommand()) {
       if (!i.inGuild() || !inScope(i.guildId)) return;
       if (verificationNames.has(i.commandName)) {
@@ -134,6 +140,12 @@ client.on(Events.InteractionCreate, async (i) => {
           return await i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
         }
         return await levels.handleCommand(i);
+      }
+      if (i.commandName === 'giveaway-run') {
+        if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
+          return await i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
+        }
+        return await giveaway.handleCommand(i);
       }
       if (i.commandName === 'info') {
         if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
