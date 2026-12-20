@@ -1,0 +1,9 @@
+{
+  "name": "wonderland-verification",
+  "version": "1.0.0",
+  "description": "Wonderland rules and chat verification bot",
+  "main": "src/index.js",
+  "scripts": { "start": "node --no-warnings src/index.js" },
+  "engines": { "node": ">=22.13" },
+  "dependencies": { "discord.js": "^14.16.3", "dotenv": "^16.4.5" }
+}
