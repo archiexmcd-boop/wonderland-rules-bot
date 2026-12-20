@@ -141,11 +141,11 @@ client.on(Events.InteractionCreate, async (i) => {
         }
         return await levels.handleCommand(i);
       }
-      if (i.commandName === 'giveaway-run') {
+      if (i.commandName === 'giveaway-run' || i.commandName === 'force-win') {
         if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
           return await i.reply({ content: 'Only administrators can use this command.', flags: MessageFlags.Ephemeral });
         }
-        return await giveaway.handleCommand(i);
+        return await (i.commandName === 'force-win' ? giveaway.handleForceWin(i) : giveaway.handleCommand(i));
       }
       if (i.commandName === 'info') {
         if (!i.memberPermissions.has(PermissionFlagsBits.Administrator)) {
