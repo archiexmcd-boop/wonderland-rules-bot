@@ -4,6 +4,7 @@ const db = require('./db');
 
 const welcomeChannelId = process.env.WELCOME_CHANNEL_ID || '1583864620978937861';
 const boostChannelId = process.env.BOOST_CHANNEL_ID || welcomeChannelId;
+const statsChannelId = process.env.MEMBER_STATS_CHANNEL_ID || '1583864620978937859';
 const enabled = process.env.WELCOME_ENABLED !== 'false';
 
 const ordinal = (n) => {
@@ -45,6 +46,14 @@ async function onJoin(m) {
   await send(m.guild, welcomeChannelId, base(m.guild, m.user, WELCOME_TITLE, text), m.id);
 }
 
+// Rename the stats channel to the newest member and the current member count.
+async function updateStats(guild, member) {
+  const ch = await guild.channels.fetch(statsChannelId).catch(() => null);
+  if (!ch?.setName) return console.warn(`[welcome] stats channel ${statsChannelId} unavailable`);
+  const name = `${member.user.username} | ${guild.memberCount} members`.slice(0, 100);
+  if (ch.name !== name) await ch.setName(name, 'New member joined');
+}
+
 async function onBoost(oldM, newM) {
   const text = fill(BOOST_TEXT, {
     user: `${newM}`, username: newM.user.username, server: config.serverName,
@@ -58,6 +67,7 @@ function register(client, inScope) {
   client.on(Events.GuildMemberAdd, (m) => {
     if (!inScope(m.guild.id) || m.user.bot) return;
     onJoin(m).catch((e) => console.error('[welcome]', e));
+    updateStats(m.guild, m).catch((e) => console.error('[stats]', e));
   });
   client.on(Events.GuildMemberUpdate, (o, n) => {
     if (!inScope(n.guild.id) || o.partial || n.user.bot) return;
