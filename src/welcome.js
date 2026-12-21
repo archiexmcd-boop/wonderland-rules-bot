@@ -46,17 +46,12 @@ async function onJoin(m) {
   await send(m.guild, welcomeChannelId, base(m.guild, m.user, WELCOME_TITLE, text), m.id);
 }
 
-// Rename the stats channel to the newest member and the current member count.
-async function updateStats(guild, member) {
-  if (!member) {
-    const all = await guild.members.fetch().catch(() => guild.members.cache);
-    member = [...all.values()].filter((x) => !x.user.bot).sort((a, b) => b.joinedTimestamp - a.joinedTimestamp)[0];
-    if (!member) return;
-  }
+// Rename the stats channel to the current member count.
+async function updateStats(guild) {
   const ch = await guild.channels.fetch(statsChannelId).catch(() => null);
   if (!ch?.setName) return console.warn(`[welcome] stats channel ${statsChannelId} unavailable`);
-  const name = `${member.user.username} | ${guild.memberCount} members`.slice(0, 100);
-  if (ch.name !== name) await ch.setName(name, 'New member joined');
+  const name = `Members: ${guild.memberCount}`;
+  if (ch.name !== name) await ch.setName(name, 'Member count changed');
 }
 
 async function onBoost(oldM, newM) {
@@ -78,7 +73,7 @@ function register(client, inScope) {
   client.on(Events.GuildMemberAdd, (m) => {
     if (!inScope(m.guild.id) || m.user.bot) return;
     onJoin(m).catch((e) => console.error('[welcome]', e));
-    updateStats(m.guild, m).catch((e) => console.error('[stats]', e));
+    updateStats(m.guild).catch((e) => console.error('[stats]', e));
   });
   client.on(Events.GuildMemberUpdate, (o, n) => {
     if (!inScope(n.guild.id) || o.partial || n.user.bot) return;
